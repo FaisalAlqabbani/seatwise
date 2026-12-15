@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SeatWise</title>
+<!--
+  SeatWise development sample (web app)
+  Faisal Alqabbani | 25110028 | Section 9 | Scenario 10: Exam Hall Seating (Qa'at Tech)
+  Same design and screens as the Adalo prototype, rebuilt as one page on Supabase.
+  Traceability: SRS V1.3 (FR-01 to FR-17, UC1 to UC10), Lab 05 Booking FSM/EFSM (T1 to T14)
+  and allocation pseudocode, Lab 06 DFD (1.0 to 4.0) and ERD.
+  Database: seatwise_schema.sql (already applied to the SeatWise Supabase project).
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{--bg:#000;--panel:#161616;--card:#1e1e1e;--card2:#232323;--line:#2c2c2c;--text:#fff;--muted:#9a9a9a;
+    --red:#d32f2f;--red2:#ff5252;--redbg:#2a1010;--green:#4caf50;--greenbg:#12301a;--amber:#ffc107;--navy:#0f1b2b;
+    --mono:'JetBrains Mono',ui-monospace,Consolas,monospace;--sans:'Poppins',system-ui,'Segoe UI',Arial,sans-serif}
+  *{box-sizing:border-box;min-width:0}
+  html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 var(--sans)}
+  button{font:inherit;color:inherit}
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+  .wrap{max-width:760px;margin:0 auto;padding:22px 18px 120px}
+  .crumb{font:700 11px var(--mono);letter-spacing:1.4px;color:var(--red2);text-transform:uppercase}
+  .title{font-weight:800;font-size:30px;line-height:1.1;margin:6px 0 4px}
+  .sub{color:var(--muted);font-size:13px;margin:0}
+  .head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding-bottom:16px;border-bottom:1px solid var(--line);margin-bottom:18px}
+  .head.accent{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--red);border-radius:12px;padding:16px}
+  .hicon{width:34px;height:34px;color:var(--red2);flex:none}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
+  .plabel{display:flex;justify-content:space-between;align-items:center;font:700 11px var(--mono);letter-spacing:1.2px;color:var(--red2);text-transform:uppercase;margin-bottom:12px}
+  .plabel span:last-child{color:var(--muted)}
+  .plabel svg{width:16px;height:16px;color:var(--red2)}
+  label{display:block;font-size:12px;color:var(--muted);margin:0 0 5px}
+  input,select,textarea{width:100%;font:500 15px var(--sans);border-radius:10px;padding:11px 12px;border:1px solid #3a3a3a;background:#fff;color:#111}
+  textarea{min-height:84px;resize:vertical}
+  .dark input,.dark select,.dark textarea,input.dark,select.dark{background:#111;color:#fff;border-color:#333}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--red2);outline-offset:1px}
+  .slot{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);gap:10px}
+  @media (max-width:560px){.slot{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.slot>div:first-child{grid-column:1/-1}}
+  .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;background:var(--red);color:#fff;border:0;border-radius:999px;padding:13px 18px;font-weight:700;cursor:pointer;min-height:46px}
+  .btn:hover{background:#b71c1c}.btn:disabled{background:#4a1515;color:#a57070;cursor:not-allowed}
+  .btn svg{width:17px;height:17px}
+  .btn.dark{background:#000;color:var(--red2);border:1px solid var(--line);border-radius:10px}
+  .btn.out{background:transparent;color:var(--red2);border:1px solid var(--red);width:auto;padding:7px 14px;min-height:36px;font-size:13px}
+  .btn.sm{width:auto;padding:9px 16px;min-height:40px;font-size:13px}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .item{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:9px}
+  button.item{width:100%;text-align:left;cursor:pointer}
+  button.item:hover{border-color:#444}
+  .item.sel{background:#16261a;border-color:#2e5a36}
+  .item .grow{flex:1}
+  .item b{display:block;font-size:15px}
+  .item small{color:var(--muted);font-size:12px}
+  .code{font:700 11px var(--mono);color:var(--red2);background:#120808;border:1px solid #3a1414;border-radius:6px;padding:5px 7px;min-width:62px;text-align:center}
+  .radio{width:20px;height:20px;border-radius:50%;border:2px solid #666;flex:none;display:grid;place-items:center}
+  .item.sel .radio{border:0;background:var(--red)}
+  .item.sel .radio::after{content:'';width:6px;height:10px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
+  .hb{width:34px;height:34px;border-radius:8px;background:#2a1212;display:grid;place-items:center;color:var(--red2);flex:none}
+  .hb svg{width:18px;height:18px}
+  .seats{text-align:right;font:700 18px var(--mono);color:var(--red2);line-height:1}
+  .seats small{display:block;font:600 9px var(--mono);color:var(--muted);letter-spacing:1px;margin-top:3px}
+  .pill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:3px 10px;font:700 11px var(--mono);white-space:nowrap}
+  .pill::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+  .p-free{background:var(--greenbg);color:#7ddc85}
+  .p-Booked{border:1px solid #777;color:#ddd}.p-Allocated{background:#063b36;color:#80cbc4}.p-Blocked{background:#4a1010;color:#ff8a80}
+  .p-Published{background:var(--greenbg);color:#7ddc85}.p-Under-Review{background:#463605;color:#ffe082}.p-Cancelled{border:1px solid var(--red);color:var(--red2)}.p-Closed{background:#262626;color:#bbb}
+  .count{background:var(--red);color:#fff;border-radius:50%;min-width:26px;height:26px;display:grid;place-items:center;font:700 12px var(--mono)}
+  .h2{display:flex;justify-content:space-between;align-items:flex-end;margin:22px 0 12px}
+  .h2 b{font-size:19px;font-weight:700;display:block}
+  .h2 small{font:600 10px var(--mono);color:var(--muted);letter-spacing:1px;text-transform:uppercase}
+  .empty{text-align:center;color:var(--muted);padding:38px 10px}
+  .empty svg{width:40px;height:40px;color:#bbb}
+  .empty b{display:block;color:#fff;margin:8px 0 4px}
+  .slotsum{display:flex;align-items:center;gap:8px;border-left:3px solid var(--red);background:#111;border-radius:8px;padding:9px 12px;font:600 12px var(--mono);margin:12px 0}
+  .slotsum svg{width:14px;height:14px;color:var(--red2)}
+  .note{display:flex;gap:10px;align-items:flex-start;border:1px solid #4a3a10;background:#211a06;border-radius:10px;padding:11px 12px;font-size:13px;margin-bottom:10px}
+  .note svg{width:16px;height:16px;color:var(--amber);flex:none;margin-top:2px}
+  .note.bad{border-color:#5a1d1d;background:#220c0c}.note.bad svg{color:var(--red2)}
+  .note.good{border-color:#2e5a36;background:#0f2214}.note.good svg{color:#7ddc85}
+  .bcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+  .bcard.blocked{border-color:#5a1d1d}
+  .kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+  .kv span{display:block;font:700 10px var(--mono);color:var(--muted);letter-spacing:1px;text-transform:uppercase}
+  .kv b{font-size:15px}
+  .lock{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:12px;margin-top:12px}
+  .lock svg{width:14px;height:14px}
+  .fsm{display:flex;gap:4px;flex-wrap:wrap;margin-top:12px}
+  .fsm span{font:600 10px var(--mono);padding:3px 7px;border-radius:5px;background:#101010;color:#555;border:1px solid #242424}
+  .fsm span.on{color:#fff;border-color:var(--red);background:#3a1515}
+  .probs{margin:10px 0 0;padding-left:18px;font-size:13px;color:#ffab91}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line)}
+  th{font:700 10px var(--mono);color:var(--muted);letter-spacing:1px;text-transform:uppercase}
+  td select{padding:7px 9px;font-size:13px}
+  .big{font-size:34px;font-weight:800;line-height:1.1;margin:8px 0 2px}
+  .tag{font:700 10px var(--mono);color:var(--red2);border:1px solid #4a1717;background:#1d0b0b;border-radius:5px;padding:1px 6px;margin-left:4px;vertical-align:middle}
+  /* bottom tab bar */
+  .tabbar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:6px;align-items:center;background:var(--navy);border:1px solid #1d2c42;border-radius:999px;padding:6px 10px;box-shadow:0 10px 30px #000a;z-index:20}
+  .tabbar button{width:46px;height:46px;border:0;border-radius:50%;background:transparent;color:#8fa1b8;display:grid;place-items:center;cursor:pointer;position:relative}
+  .tabbar button svg{width:21px;height:21px}
+  .tabbar button.on{background:var(--red);color:#fff;transform:translateY(-10px);box-shadow:0 6px 16px #d32f2f77}
+  .tabbar button span{position:absolute;bottom:-16px;font-size:10px;white-space:nowrap;color:#8fa1b8;opacity:0}
+  .tabbar button:hover span,.tabbar button:focus-visible span{opacity:1}
+  /* toast banner */
+  #toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);width:min(760px,calc(100% - 24px));display:flex;flex-direction:column;gap:8px;z-index:50}
+  #toast>div{display:flex;gap:12px;align-items:flex-start;background:var(--red);border-radius:12px;padding:12px 16px;box-shadow:0 10px 30px #000b}
+  #toast>div.info{background:#2b2b2b}
+  #toast svg{width:20px;height:20px;flex:none;margin-top:1px}
+  #toast b{display:block;font-size:14px}#toast small{font-size:12px;opacity:.9}
+  /* welcome */
+  .hero{height:300px;background:linear-gradient(180deg,#c62828 0%,#7a1010 45%,#000 100%);display:grid;place-items:center;text-align:center}
+  .logo{width:74px;height:74px;border-radius:18px;background:#5a1010;border:2px solid #e57373;display:grid;place-items:center;font:800 32px var(--sans);margin:0 auto 10px;box-shadow:0 0 0 18px #ffffff08,0 0 0 40px #ffffff05}
+  .hero h1{margin:0;font-size:26px;font-weight:800}
+  .hero p{margin:4px 0 0;color:#f3c4c4;font-size:13px}
+  .seg{display:flex;background:#111;border:1px solid var(--line);border-radius:999px;padding:4px;margin-bottom:16px}
+  .seg button{flex:1;border:0;background:transparent;color:var(--muted);border-radius:999px;padding:9px;cursor:pointer;font-weight:600}
+  .seg button.on{background:var(--red);color:#fff}
+  .avatar{width:72px;height:72px;border-radius:50%;background:var(--red);display:grid;place-items:center;font:800 26px var(--sans);margin-bottom:12px}
+  #print{display:none}
+  @media print{html,body{background:#fff;color:#000}#app,#toast{display:none!important}#print{display:block;font:12pt Arial,sans-serif;color:#000}#print th,#print td{border:1px solid #999;color:#000}}
+  @media (max-width:520px){.title{font-size:25px}.big{font-size:28px}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="print"></div>
+<div id="toast"></div>
+<script>
+{
+/* =====================================================================
+   1. Configuration: your SeatWise Supabase project
+   ===================================================================== */
+const SUPABASE_URL = 'https://pqnqajymeelysvmlcalj.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBxbnFhanltZWVseXN2bWxjYWxqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcwNjA2NDksImV4cCI6MjExMjYzNjY0OX0.tZ0DRac8XIzTNZivUaT6H4Fr35JnR8Ov9xgOP12B0vs';
+
+const STATES = ['Booked','Allocated','Blocked','Published','Under Review','Cancelled','Closed']; // Lab 05 FSM
+const ACTIVE = s => !['Cancelled','Closed'].includes(s);
+
+/* =====================================================================
+   2. Icons (inline SVG) and helpers
+   ===================================================================== */
+const P = {
+  search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
+  clip:'<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9z"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+  bld:'<path d="M4 21V5l8-2v18M12 8l8 2v11M8 8v.01M8 12v.01M8 16v.01M16 13v.01M16 17v.01"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  check:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+  x:'<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/>',
+  lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  alert:'<path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17v.01"/>',
+  shield:'<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3z"/><path d="m9 12 2 2 4-4"/>',
+  book:'<path d="M2 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H2zM22 5h-7a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h8z"/>',
+  seat:'<path d="M7 4h10v8H7zM5 12h14v3H5zM7 15v5M17 15v5"/>',
+  flag:'<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+  arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  print:'<path d="M7 8V3h10v5M7 17H4v-7h16v7h-3M7 14h10v7H7z"/>',
+  out:'<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>'
+};
+const ic = (n, cls = '') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const t5 = t => String(t || '').slice(0, 5);
+const overlaps = (a, b) => a.exam_date === b.exam_date && t5(a.start_time) < t5(b.end_time) && t5(b.start_time) < t5(a.end_time);
+const examStart = b => new Date(`${b.exam_date}T${t5(b.start_time)}:00`);
+const hoursTo = b => (examStart(b) - new Date()) / 36e5;
+const fmtDate = d => new Date(d + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+const fmtTime = t => { const [h, m] = t5(t).split(':').map(Number); return `${(h % 12) || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
+const slot = b => `${fmtDate(b.exam_date)} · ${fmtTime(b.start_time)}–${fmtTime(b.end_time)}`;
+const pill = s => `<span class="pill p-${String(s).replace(' ', '-')}">${esc(s)}</span>`;
+const tag = t => `<span class="tag">${esc(t)}</span>`;
+const fsm = s => `<div class="fsm">${STATES.map(x => `<span class="${x === s ? 'on' : ''}">${x}</span>`).join('')}</div>`;
+const localDate = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const parseSections = s => { const n = String(s || '').split(/[,\s]+/).map(Number).filter(x => Number.isInteger(x) && x > 0); return n.length ? [...new Set(n)] : null; };
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+function toast(title, sub = '', ok = true) {
+  const d = document.createElement('div');
+  if (!ok) d.className = 'info';
+  d.innerHTML = `${ic(ok ? 'check' : 'alert')}<div><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>`;
+  const box = document.getElementById('toast'); box.appendChild(d); while (box.children.length > 2) box.firstChild.remove();
+  setTimeout(() => d.remove(), 5000);
+}
+const fail = e => { console.error(e); toast('Something went wrong', e.message || String(e), false); };
+async function q(p) { const { data, error } = await p; if (error) throw error; return data; }
+
+let sb = null, session = null, me = null, tab = null, courses = [];
+const courseName = code => courses.find(c => c.course_code === code)?.course_name || code;
+const lastProblems = {};
+
+/* Tabs per SRS role (bottom tab bar, as in the Adalo app) */
+const TABS = {
+  'Lecturer':           [['search','search','Search free halls'],['book','cal','Book a hall'],['mine','clip','My bookings'],['profile','user','Profile']],
+  'Exams Unit':         [['bookings','clip','All bookings'],['halls','bld','Halls'],['profile','user','Profile']],
+  'Course Coordinator': [['exceptions','shield','Section exceptions'],['courses','book','Courses'],['profile','user','Profile']],
+  'Student':            [['seat','seat','My seat'],['mycourses','book','My courses'],['reports','flag','Seat problems'],['profile','user','Profile']],
+  'Invigilator':        [['duties','bld','Hall seat list'],['availability','cal','Availability'],['profile','user','Profile']]
+};
+
+/* =====================================================================
+   3. Start-up and sign-in (Welcome, Login, Signup)
+   ===================================================================== */
+const $app = () => document.getElementById('app');
+async function boot() {
+  if (!window.supabase) { $app().innerHTML = `<div class="wrap"><div class="note bad">${ic('alert')}<div>Couldn't load Supabase. Check your internet connection and reload.</div></div></div>`; return; }
+  sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  session = (await sb.auth.getSession()).data.session;
+  sb.auth.onAuthStateChange((_e, s) => { const changed = s?.user?.id !== session?.user?.id; session = s; if (changed) start(); });
+  start();
+}
+async function start() {
+  if (!session) { me = null; return welcome(); }
+  try {
+    [me, courses] = await Promise.all([
+      q(sb.from('app_user').select('*').eq('id', session.user.id).maybeSingle()),
+      q(sb.from('course').select('*').order('course_name'))
+    ]);
+  } catch (e) { return fail(e); }
+  try { await clockTick(await q(sb.from('booking').select('*'))); } catch (e) { console.error(e); }   // FIX-2: T9, T13, T14 for every role
+  if (!me) { $app().innerHTML = `<div class="wrap"><div class="note bad">${ic('alert')}<div>This account has no SeatWise role. Sign out and sign up again.</div></div><button class="btn" data-a="signout">Sign out</button></div>`; return; }
+  tab = TABS[me.role][0][0];
+  render();
+}
+
+let authMode = 'login';
+function welcome() {
+  $app().innerHTML = `
+  <div class="hero"><div><div class="logo">S</div><h1>SeatWise</h1><p>Exam hall seating · Al Hussein Technical University</p></div></div>
+  <div class="wrap" style="max-width:460px;padding-top:0;margin-top:-20px">
+    <div class="panel">
+      <div class="seg"><button class="${authMode === 'login' ? 'on' : ''}" data-a="mode" data-v="login">Log in</button><button class="${authMode === 'signup' ? 'on' : ''}" data-a="mode" data-v="signup">Sign up</button></div>
+      <form id="authForm" class="dark">
+        ${authMode === 'signup' ? `
+          <label for="aName">Full name</label><input id="aName" autocomplete="name" placeholder="e.g. Dr. Ahmad Saleh">
+          <label for="aRole" style="margin-top:12px">Role</label>
+          <select id="aRole"><option value="" selected disabled>Choose your role</option>${Object.keys(TABS).map(r => `<option>${r}</option>`).join('')}</select>
+          <div id="sidBox" style="display:none;margin-top:12px"><label for="aSid">University ID</label><input id="aSid" inputmode="numeric" placeholder="e.g. 25110008">
+            <p class="sub" style="margin-top:5px">Must match the student list from the University Student System, with the same email.</p></div>` : ''}
+        <label for="aEmail" style="margin-top:12px">Email</label><input id="aEmail" type="email" autocomplete="username">
+        <label for="aPass" style="margin-top:12px">Password</label><input id="aPass" type="password" autocomplete="${authMode === 'login' ? 'current-password' : 'new-password'}">
+        <button class="btn" style="margin-top:18px" type="submit">${authMode === 'login' ? 'Log in' : 'Create account'}</button>
+      </form>
+    </div>
+  </div>`;
+  const role = document.getElementById('aRole');
+  if (role) role.onchange = () => document.getElementById('sidBox').style.display = role.value === 'Student' ? 'block' : 'none';
+  document.getElementById('authForm').onsubmit = e => { e.preventDefault(); authMode === 'login' ? signIn() : signUp(); };
+}
+async function signIn() {
+  const { error } = await sb.auth.signInWithPassword({ email: val('aEmail'), password: document.getElementById('aPass').value });
+  if (error) toast('Could not log in', error.message, false);
+}
+async function signUp() {
+  const role = val('aRole'), full_name = val('aName'), email = val('aEmail'), password = document.getElementById('aPass').value, sid = val('aSid');
+  if (!role) return toast('Choose a role', 'Pick the role this account is for.', false);
+  if (!full_name || !email || password.length < 6) return toast('Missing details', 'Name, email and a password of 6+ characters.', false);
+  if (role === 'Student' && !sid) return toast('University ID needed', 'Students sign up with their university ID.', false);
+  const { data, error } = await sb.auth.signUp({ email, password, options: { data: { role, full_name, university_id: sid || null } } });
+  if (error) return toast('Could not sign up', /database error/i.test(error.message) && role === 'Student' ? 'That university ID and email are not on the student list.' : error.message, false);
+  if (!data.session) toast('Account created', 'Confirm it from your email, then log in.');
+}
+const val = id => document.getElementById(id)?.value.trim() || '';
+
+/* =====================================================================
+   4. App shell: one screen + floating bottom tab bar
+   ===================================================================== */
+function render() {
+  $app().innerHTML = `<div class="wrap" id="view"><p class="sub">Loading…</p></div>
+    <nav class="tabbar" aria-label="Screens">${TABS[me.role].map(([k, icon, label]) =>
+      `<button class="${k === tab ? 'on' : ''}" data-a="tab" data-v="${k}" aria-label="${label}" title="${label}">${ic(icon)}<span>${label}</span></button>`).join('')}</nav>`;
+  draw();
+}
+function go(k) { tab = k; render(); window.scrollTo(0, 0); }
+const view = html => { const v = document.getElementById('view'); if (v) v.innerHTML = html; };
+const header = (crumb, title, sub, icon, accent = false) =>
+  `<div class="head ${accent ? 'accent' : ''}"><div><div class="crumb">${crumb}</div><div class="title">${title}</div><p class="sub">${sub}</p></div>${ic(icon, 'hicon')}</div>`;
+async function draw() {
+  const fn = { search: scrSearch, book: scrBook, mine: scrMine, profile: scrProfile, bookings: scrAllBookings, halls: scrHalls,
+    exceptions: scrExceptions, courses: scrCourses, seat: scrSeat, mycourses: scrMyCourses, reports: scrReports,
+    duties: scrDuties, availability: scrAvailability }[tab];
+  try { await fn(); } catch (e) { fail(e); view(`<div class="note bad">${ic('alert')}<div>${esc(e.message)}</div></div>`); }
+}
+
+/* All buttons go through one click handler: data-a = action, data-v = value */
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-a]'); if (!el) return;
+  const a = el.dataset.a, v = el.dataset.v, n = Number(v);
+  const acts = {
+    mode: () => { authMode = v; welcome(); }, tab: () => go(v), signout: async () => { await sb.auth.signOut(); session = null; start(); },
+    doSearch, pickHall: () => pickHall(n), pickCourse: () => { draft.course = v; scrBook(); }, removeHall: () => { draft.halls = draft.halls.filter(h => h.hall_id !== n); scrBook(); },
+    findHall: () => { readDraft(); picking = true; go('search'); }, submitBooking, cancelBooking: () => cancelBooking(n),
+    allocate: () => allocate(n), publish: () => publish(n), autofix: () => autoFix(n), recheck: () => recheck(n), print: () => printList(n),
+    toggleAll: () => { showAll = !showAll; scrAllBookings(); }, saveHall: () => saveHall(n), addHall,
+    decide: () => decide(n, el.dataset.yes === '1'), toggleApart: () => toggleApart(n, el.dataset.k === '1'), addCourse, saveCourse: () => saveCourse(v),
+    addEnrolment, delEnrolment: () => delEnrolment(el.dataset.s, el.dataset.c), sendReport,
+    addAvail, delAvail: () => delAvail(n), savePref, autoInvig: () => autoInvig(n)
+  };
+  if (acts[a]) acts[a]();
+});
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (el.dataset.inv) assignInvigilator(Number(el.dataset.b), Number(el.dataset.h), el.value);
+});
+
+/* =====================================================================
+   5. Shared data
+   ===================================================================== */
+// FR-01: every hall free at a date and time (Cancelled and Closed bookings don't hold halls)
+async function freeHalls(date, start, end, exceptBookingId = null) {
+  const halls = await q(sb.from('hall').select('*').order('hall_name'));
+  const used = await q(sb.from('hall_booking').select('hall_id, booking!inner(booking_id, exam_date, start_time, end_time, status)').eq('booking.exam_date', date));
+  const want = { exam_date: date, start_time: start, end_time: end };
+  const busy = new Set(used.filter(u => ACTIVE(u.booking.status) && u.booking.booking_id !== exceptBookingId && overlaps(u.booking, want)).map(u => u.hall_id));
+  return halls.filter(h => !busy.has(h.hall_id));
+}
+// Registered students of an exam: enrolments in the course, limited to the booking's sections if it names any
+async function registered(courseCode, sections = null) {
+  const rows = await q(sb.from('enrolment').select('student_id, section_id, section!inner(course_code, section_no), student(name, accommodation_flag)').eq('section.course_code', courseCode));
+  const only = parseSections(sections);
+  return only ? rows.filter(r => only.includes(r.section.section_no)) : rows;
+}
+
+/* =====================================================================
+   6. LECTURER (DFD 1.0 Book exam hall): Search free halls, Book a hall, My bookings
+   ===================================================================== */
+const draft = { course: '', date: '', start: '09:00', end: '11:00', sections: '', halls: [] };
+let found = null, picking = false;
+function readDraft() {
+  if (document.getElementById('dDate')) { draft.date = val('dDate'); draft.start = val('dStart'); draft.end = val('dEnd'); }
+  if (document.getElementById('dSections')) draft.sections = val('dSections');
+}
+function slotInputs() {
+  if (!draft.date) draft.date = localDate(new Date(Date.now() + 7 * 864e5));
+  return `<div class="slot"><div><label for="dDate">Exam date</label><input id="dDate" type="date" value="${draft.date}"></div>
+    <div><label for="dStart">Start time</label><input id="dStart" type="time" value="${draft.start}"></div><div><label for="dEnd">End time</label><input id="dEnd" type="time" value="${draft.end}"></div></div>`;
+}
+
+// UC1 Search free halls (FR-01, FR-02)
+function scrSearch() {
+  view(`
+    ${header('Lecturer / Availability', 'Search free halls', picking ? 'Tap a free hall to add it to your booking.' : 'Find a room for your exam date and start time.', 'cal')}
+    <div class="panel">
+      <div class="plabel"><span>Exam slot</span><span>${draft.date ? `${fmtDate(draft.date)} · ${fmtTime(draft.start)}` : ''}</span></div>
+      ${slotInputs()}
+      <button class="btn" style="margin-top:14px" data-a="doSearch">${ic('search')} Search available halls</button>
+    </div>
+    <div class="h2"><div><b>Available halls</b><small>Matching your selected slot</small></div>${found && found.length ? `<span class="count">${found.length}</span>` : ''}</div>
+    ${found === null ? `<div class="empty">${ic('bld')}<b>No search yet</b>Choose an exam date and time, then search for halls.</div>`
+      : found.length ? found.map(h => `
+        <button class="item ${draft.halls.some(x => x.hall_id === h.hall_id) ? 'sel' : ''}" data-a="pickHall" data-v="${h.hall_id}" aria-label="Book ${esc(h.hall_name)}">
+          <span class="hb">${ic('bld')}</span><span class="grow"><b>${esc(h.hall_name)}</b><small>${h.accessible ? 'Accessible room' : 'Standard hall'}</small></span>
+          <span class="seats">${h.capacity}<small>SEATS</small></span><span class="pill p-free">FREE</span>
+        </button>`).join('') + `<p class="sub" style="text-align:center;margin-top:8px">Tap a hall to book it ${tag('UC2')}</p>`
+      : `<div class="empty">${ic('bld')}<b>No free halls found</b>Every hall is booked at that time. Try another time.</div>`}`);
+}
+async function doSearch() {
+  readDraft();
+  if (!draft.date || !draft.start || !draft.end) return toast('Pick a slot', 'Choose the exam date, start and end time.', false);
+  if (draft.end <= draft.start) return toast('Check the times', 'The exam has to end after it starts.', false);
+  if (examStart({ exam_date: draft.date, start_time: draft.start }) < new Date()) return toast('That time has passed', 'Pick a future date and time.', false);
+  try { found = await freeHalls(draft.date, draft.start, draft.end); scrSearch(); } catch (e) { fail(e); }
+}
+// Tapping a free hall takes it to Book a Hall with the slot filled in (the step that was broken in Adalo)
+function pickHall(id) {
+  const h = found.find(x => x.hall_id === id); if (!h) return;
+  const key = `${draft.date} ${draft.start} ${draft.end}`;
+  if (draft.slotKey && draft.slotKey !== key) draft.halls = [];     // halls picked for another slot were never checked for this one
+  if (!draft.halls.some(x => x.hall_id === id)) draft.halls.push(h);
+  draft.slotKey = key;
+  picking = false; go('book');
+}
+
+// UC2 Book a hall -> T1 Booked
+async function scrBook() {
+  if (draft.slotKey && draft.slotKey !== `${draft.date} ${draft.start} ${draft.end}`) { draft.halls = []; draft.slotKey = null; }
+  if (!draft.course && courses.length) draft.course = courses[0].course_code;
+  const reg = draft.course ? (await registered(draft.course, draft.sections)).length : 0;
+  const cap = draft.halls.reduce((s, h) => s + h.capacity, 0);
+  view(`
+    ${header('Lecturer / Exams', 'Book a Hall', 'Choose a course, a free hall, and an exam slot.', 'cal', true)}
+    <div class="panel">
+      <div class="plabel"><span>01 &nbsp;Course</span><span>${String(courses.length).padStart(2, '0')}</span></div>
+      ${courses.map(c => `<button class="item ${c.course_code === draft.course ? 'sel' : ''}" data-a="pickCourse" data-v="${esc(c.course_code)}">
+        <span class="code">${esc(c.course_code)}</span><span class="grow">${esc(c.course_name)}</span><span class="radio"></span></button>`).join('')}
+      <p class="sub">Course codes and names are selected from the university course list.</p>
+    </div>
+    <div class="panel">
+      <div class="plabel"><span>02 &nbsp;Exam slot</span>${ic('clock')}</div>
+      ${slotInputs()}
+      <div class="slotsum">${ic('cal')} ${fmtDate(draft.date)} · ${fmtTime(draft.start)}–${fmtTime(draft.end)}</div>
+      <label for="dSections" style="color:#fff;font-weight:600">Sections</label>
+      <input id="dSections" class="dark" placeholder="For example: 1, 3  (empty = all sections)" value="${esc(draft.sections)}">
+      <p class="sub" style="margin-top:6px">${reg} student${reg === 1 ? '' : 's'} registered for this exam.</p>
+    </div>
+    <div class="panel">
+      <div class="plabel"><span>03 &nbsp;Hall</span><span style="color:var(--red2);text-transform:none;letter-spacing:0">Free halls only</span></div>
+      ${draft.halls.length ? draft.halls.map(h => `<div class="item"><span class="hb">${ic('bld')}</span><span class="grow"><b>${esc(h.hall_name)}</b><small>${h.capacity} seats${h.accessible ? ' · accessible' : ''}</small></span>
+          <button class="btn out" data-a="removeHall" data-v="${h.hall_id}">Remove</button></div>`).join('')
+        : `<div class="note">${ic('search')}<div>Search for a free hall for this exam slot before submitting.</div></div>`}
+      ${draft.halls.length && cap < reg ? `<div class="note bad">${ic('alert')}<div>${cap} seats for ${reg} students. Add another hall, or allocation will block (FR-07).</div></div>` : ''}
+      <button class="btn dark" data-a="findHall">${ic('search')} ${draft.halls.length ? 'Add another free hall' : 'Find a free hall'} ${ic('arrow')}</button>
+    </div>
+    <button class="btn" data-a="submitBooking" ${draft.course && draft.halls.length ? '' : 'disabled'}>Submit booking ${ic('arrow')}</button>
+    <p class="sub" style="text-align:center;margin-top:8px">${draft.halls.length ? `${esc(draft.course)} · ${draft.halls.map(h => esc(h.hall_name)).join(', ')} · Status Booked` : 'New bookings start with status Booked.'}</p>`);
+  ['dDate', 'dStart', 'dEnd', 'dSections'].forEach(id => document.getElementById(id).addEventListener('change', () => { readDraft(); scrBook(); }));
+}
+async function submitBooking() {
+  readDraft();
+  if (draft.slotKey !== `${draft.date} ${draft.start} ${draft.end}`) { draft.halls = []; return scrBook(); }
+  let b;
+  try {
+    b = await q(sb.from('booking').insert({ course_code: draft.course, sections: draft.sections || null, lecturer_id: me.id,
+      exam_date: draft.date, start_time: draft.start, end_time: draft.end }).select().single());
+    await q(sb.from('hall_booking').insert(draft.halls.map(h => ({ booking_id: b.booking_id, hall_id: h.hall_id }))));
+  } catch (e) {
+    if (b) await sb.from('booking').delete().eq('booking_id', b.booking_id);
+    if (!/FR-02/.test(e.message)) return toast('Could not book', e.message, false);
+    // FIX-1: drop the hall someone else just took, so it can't be submitted again
+    const still = await freeHalls(draft.date, draft.start, draft.end).catch(() => []);
+    const lost = draft.halls.filter(h => !still.some(x => x.hall_id === h.hall_id));
+    draft.halls = draft.halls.filter(h => still.some(x => x.hall_id === h.hall_id));
+    toast('Hall no longer free', `${lost.map(h => h.hall_name).join(', ') || 'A hall'} was booked a moment ago (FR-02). It has been removed; pick another free hall.`, false);
+    return scrBook();
+  }
+  toast('Hall booking submitted', 'Your booking is now Booked and waiting for the exams team.');
+  Object.assign(draft, { halls: [], sections: '', slotKey: null }); found = null;
+  go('mine');
+}
+
+// My bookings + T2 cancel (FR-17)
+async function scrMine() {
+  const rows = await q(sb.from('booking').select('*, hall_booking(hall(hall_name))').eq('lecturer_id', me.id).order('exam_date').order('start_time'));
+  view(`
+    ${header('Lecturer portal', 'My bookings', 'Review exam reservations and their current status.', 'cal')}
+    ${rows.length ? rows.map(b => `
+      <div class="bcard">
+        <div class="row" style="justify-content:space-between"><div><div class="crumb" style="color:var(--muted)">Booking</div><div style="font-size:20px;font-weight:800">#${b.booking_id}</div></div>${pill(b.status)}</div>
+        <div class="kv"><div><span>Course</span><b>${esc(b.course_code)}</b></div><div><span>Hall</span><b>${b.hall_booking.map(x => esc(x.hall.hall_name)).join(', ') || '—'}</b></div>
+          <div><span>Exam date</span><b>${fmtDate(b.exam_date)}</b></div><div><span>Time</span><b>${fmtTime(b.start_time)}–${fmtTime(b.end_time)}</b></div>
+          <div><span>Sections</span><b>${esc(b.sections || 'All')}</b></div></div>
+        ${b.status === 'Booked' ? `<div style="margin-top:14px"><button class="btn out" data-a="cancelBooking" data-v="${b.booking_id}">${ic('x')} Cancel booking</button></div>`
+          : `<div class="lock">${ic('lock')} Cancellation is only available while Booked.</div>`}
+      </div>`).join('') : `<div class="empty">${ic('clip')}<b>No bookings yet</b>Search for a free hall to book your exam.</div>`}`);
+}
+async function cancelBooking(id) {
+  try { await q(sb.from('booking').update({ status: 'Cancelled' }).eq('booking_id', id).eq('status', 'Booked')); toast('Booking cancelled', 'Its halls are free again (T2).'); scrMine(); } catch (e) { fail(e); }
+}
+
+/* =====================================================================
+   7. EXAMS UNIT (DFD 2.0 Allocate and check seats): All bookings, Halls
+   ===================================================================== */
+let showAll = false;
+const bookingSel = '*, hall_booking(hall_id, invigilator_id, hall(hall_name, capacity, accessible), invigilator(name))';
+async function scrAllBookings() {
+  await clockTick(await q(sb.from('booking').select('*')));                         // T9, T13, T14
+  const [bookings, allocs, exc, reports, invs] = await Promise.all([
+    q(sb.from('booking').select(bookingSel).order('exam_date').order('start_time')),
+    q(sb.from('seat_allocation').select('booking_id')),
+    q(sb.from('section_exception').select('booking_id, approved_by, approved_at')),
+    q(sb.from('seat_report').select('report_id, problem_type, description, seat_allocation!inner(booking_id, seat_no, hall(hall_name), student(name))').eq('report_status', 'Open')),
+    q(sb.from('invigilator').select('invigilator_id, name, preference, availability(avail_date, start_time, end_time)').order('name'))
+  ]);
+  const regCount = {};
+  for (const b of bookings) regCount[b.booking_id] = (await registered(b.course_code, b.sections)).length;
+  const seated = allocs.reduce((m, a) => (m[a.booking_id] = (m[a.booking_id] || 0) + 1, m), {});
+  const late = bookings.filter(b => b.late && ['Booked', 'Allocated', 'Blocked'].includes(b.status));
+  const list = bookings.filter(b => showAll || ACTIVE(b.status));
+  view(`
+    ${header('Exams unit', 'All bookings', 'Start allocation and publishing. SeatWise checks every seat itself (T4 to T8).', 'clip')}
+    ${late.length ? `<div class="note">${ic('alert')}<div><b>48-hour warning</b> ${tag('T9')}${tag('FR-11')}<br>Not published and starting in under 48 hours: ${late.map(b => `${esc(b.course_code)} (${fmtDate(b.exam_date)} ${fmtTime(b.start_time)})`).join(', ')}</div></div>` : ''}
+    <div class="row" style="justify-content:flex-end;margin-bottom:10px"><button class="btn out" data-a="toggleAll">${showAll ? 'Hide' : 'Show'} cancelled and closed</button></div>
+    ${list.length ? list.map(b => {
+      const pend = exc.filter(e => e.booking_id === b.booking_id && !e.approved_by && !e.approved_at).length, appr = exc.filter(e => e.booking_id === b.booking_id && e.approved_by).length;
+      const rep = reports.filter(r => r.seat_allocation.booking_id === b.booking_id), probs = lastProblems[b.booking_id];
+      const cap = b.hall_booking.reduce((s, x) => s + x.hall.capacity, 0);
+      return `
+      <div class="bcard ${b.status === 'Blocked' ? 'blocked' : ''}">
+        <div class="row" style="justify-content:space-between;align-items:flex-start">
+          <div class="row" style="gap:10px"><span class="code">${esc(b.course_code)}</span><div><b>${esc(courseName(b.course_code))}</b><div class="sub">Booking #${b.booking_id} · ${slot(b)}</div></div></div>${pill(b.status)}</div>
+        <div class="kv"><div><span>Registered</span><b>${regCount[b.booking_id]}</b></div><div><span>Seated</span><b>${seated[b.booking_id] || 0} / ${cap}</b></div>
+          <div><span>Sections</span><b>${esc(b.sections || 'All')}</b></div><div><span>Exceptions</span><b>${appr} approved${pend ? ` · ${pend} waiting` : ''}</b></div></div>
+        <table style="margin-top:12px"><tr><th>Hall</th><th>Seats</th><th>Invigilator ${tag('FR-14')}</th></tr>
+          ${b.hall_booking.map(hb => `<tr><td>${esc(hb.hall.hall_name)}${hb.hall.accessible ? ' <span class="sub">♿</span>' : ''}</td><td>${hb.hall.capacity}</td><td>${ACTIVE(b.status)
+            ? `<select class="dark" data-inv="1" data-b="${b.booking_id}" data-h="${hb.hall_id}" aria-label="Invigilator for ${esc(hb.hall.hall_name)}"><option value="">Not assigned</option>${byPreference(invs.filter(i => i.invigilator_id === hb.invigilator_id || availFor(i, b)), hb.hall.hall_name, b.course_code)
+                .map(i => `<option value="${i.invigilator_id}" ${i.invigilator_id === hb.invigilator_id ? 'selected' : ''}>${prefers(i, hb.hall.hall_name, b.course_code) ? '★ ' : ''}${esc(i.name)}${prefers(i, hb.hall.hall_name, b.course_code) ? ' (prefers)' : ''}</option>`).join('')}</select>${
+              invs.some(i => i.invigilator_id === hb.invigilator_id || availFor(i, b)) ? ''
+                : `<div class="sub" style="margin-top:4px">${invs.length ? 'No invigilator is available for this whole slot yet' : 'No invigilator accounts yet'} (FR-14)</div>`}`
+            : esc(hb.invigilator?.name || '—')}</td></tr>`).join('')}</table>
+        ${probs?.length ? `<ul class="probs">${probs.map(p => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}
+        ${rep.length ? `<div class="note" style="margin-top:12px">${ic('flag')}<div><b>Open seat reports</b> ${tag('T10')}<br>${rep.map(r => `${esc(r.seat_allocation.student.name)} · ${esc(r.seat_allocation.hall.hall_name)} seat ${r.seat_allocation.seat_no}: ${esc(r.problem_type)}`).join('<br>')}</div></div>` : ''}
+        ${fsm(b.status)}
+        <div class="row" style="margin-top:14px">
+          ${b.status === 'Booked' ? `<button class="btn sm" data-a="allocate" data-v="${b.booking_id}">Allocate seats</button>` : ''}
+          ${ACTIVE(b.status) && b.hall_booking.some(hb => !hb.invigilator_id) && invs.some(i => availFor(i, b)) ? `<button class="btn out" data-a="autoInvig" data-v="${b.booking_id}">${ic('user')} Assign by preference ${tag('FR-16')}</button>` : ''}
+          ${b.status === 'Allocated' ? `<button class="btn sm" data-a="publish" data-v="${b.booking_id}">Publish seat list</button>` : ''}
+          ${b.status === 'Blocked' ? `<button class="btn sm" data-a="autofix" data-v="${b.booking_id}">Run automatic fix</button>` : ''}
+          ${b.status === 'Under Review' ? `<button class="btn sm" data-a="recheck" data-v="${b.booking_id}">Recheck reported seats</button>` : ''}
+          ${['Allocated', 'Published', 'Under Review', 'Closed'].includes(b.status) ? `<button class="btn out" data-a="print" data-v="${b.booking_id}">${ic('print')} Printable list</button>` : ''}
+        </div>
+      </div>`; }).join('') : `<div class="empty">${ic('clip')}<b>No bookings yet</b>Lecturers book halls from their Search screen.</div>`}`);
+}
+async function clockTick(bookings) {                                                   // T9 daily check, T13/T14 exam starts
+  for (const b of bookings) {
+    const h = hoursTo(b);
+    if (h <= 0 && ['Published', 'Under Review'].includes(b.status)) await q(sb.from('booking').update({ status: 'Closed' }).eq('booking_id', b.booking_id));
+    else if (h < 48 && !b.late && ['Booked', 'Allocated', 'Blocked'].includes(b.status)) await q(sb.from('booking').update({ late: true }).eq('booking_id', b.booking_id));
+  }
+}
+// FR-16: an invigilator's stated preference is a list of halls or courses, e.g. "H101, SDLC-U7"
+const prefList = i => (i.preference || '').split(/[,;]/).map(x => x.trim().toLowerCase()).filter(Boolean);
+const prefers = (i, hallName, course) => prefList(i).some(x => x === hallName.toLowerCase() || x === course.toLowerCase());
+const availFor = (i, b) => i.availability.some(a => a.avail_date === b.exam_date && t5(a.start_time) <= t5(b.start_time) && t5(a.end_time) >= t5(b.end_time));
+const byPreference = (list, hallName, course) => [...list].sort((x, y) => (prefers(y, hallName, course) - prefers(x, hallName, course)) || x.name.localeCompare(y.name));
+// FR-16 + FR-14: fill every hall with no invigilator, preferred first, never someone busy in an overlapping exam or already in this one
+async function autoInvig(id) {
+  try {
+    const b = await q(sb.from('booking').select('*, hall_booking(hall_id, invigilator_id, hall(hall_name))').eq('booking_id', id).single());
+    const invs = await q(sb.from('invigilator').select('invigilator_id, name, preference, availability(avail_date, start_time, end_time)').order('name'));
+    const others = (await q(sb.from('booking').select('booking_id, exam_date, start_time, end_time, status, hall_booking(invigilator_id)').eq('exam_date', b.exam_date).neq('booking_id', id)))
+      .filter(o => ACTIVE(o.status) && overlaps(o, b));
+    const busy = new Set([...others.flatMap(o => o.hall_booking.map(x => x.invigilator_id)), ...b.hall_booking.map(x => x.invigilator_id)].filter(Boolean));
+    const done = [];
+    for (const hb of b.hall_booking.filter(x => !x.invigilator_id)) {
+      const pick = byPreference(invs.filter(i => availFor(i, b) && !busy.has(i.invigilator_id)), hb.hall.hall_name, b.course_code)[0];
+      if (!pick) { done.push(`${hb.hall.hall_name}: no free invigilator`); continue; }
+      await q(sb.from('hall_booking').update({ invigilator_id: pick.invigilator_id }).eq('booking_id', id).eq('hall_id', hb.hall_id));
+      busy.add(pick.invigilator_id);
+      done.push(`${hb.hall.hall_name}: ${pick.name}${prefers(pick, hb.hall.hall_name, b.course_code) ? ' (preference)' : ''}`);
+    }
+    toast('Invigilators assigned (FR-16)', done.join(' · '));
+    scrAllBookings();
+  } catch (e) { fail(e); }
+}
+async function assignInvigilator(bookingId, hallId, invId) {
+  try { await q(sb.from('hall_booking').update({ invigilator_id: invId ? Number(invId) : null }).eq('booking_id', bookingId).eq('hall_id', hallId)); toast('Invigilator saved'); } catch (e) { fail(e); }
+}
+const getBooking = id => q(sb.from('booking').select('*, hall_booking(hall_id, invigilator_id, hall(*))').eq('booking_id', id).single());
+const approvedSections = async id => new Set((await q(sb.from('section_exception').select('section_id').eq('booking_id', id).not('approved_by', 'is', null))).map(x => x.section_id));
+// FR-06 default: every section may share a hall. Only sections the coordinator set to "Keep apart" are split up (unless an exception is approved).
+const keepApartSections = async code => new Set((await q(sb.from('section').select('section_id').eq('course_code', code).eq('keep_apart', true))).map(x => x.section_id));
+
+/* Seat allocation: the Lab 05 pseudocode, line by line (FR-05 to FR-09) -> T4 / T5 */
+async function allocate(id) {
+  try {
+    const b = await getBooking(id);
+    const halls = b.hall_booking.map(x => x.hall).sort((a, c) => a.hall_name.localeCompare(c.hall_name));     // READ the booked halls
+    const students = (await registered(b.course_code, b.sections)).map(e => ({ student_id: e.student_id, section_id: e.section_id, name: e.student.name,
+      accommodation_flag: e.student.accommodation_flag, section_no: e.section.section_no }));                    // READ the registered students
+    const approved = await approvedSections(id);                                                              // READ approved section exceptions
+    const keepApart = await keepApartSections(b.course_code);                                                 // READ sections the coordinator keeps apart
+    let unseated_count = 0; const seats_used = {}, inHall = {}, rows = [], unseated = [], blockedSections = new Set();
+    halls.forEach(h => { seats_used[h.hall_id] = 0; inHall[h.hall_id] = new Set(); });                       // SET counts TO 0
+    shuffle(students);                                                                                        // SHUFFLE
+    students.sort((x, y) => y.accommodation_flag - x.accommodation_flag);   // students who need an accessible hall go first, so others can't fill it (FR-09)
+    for (const s of students) {                                                                               // FOR EACH student
+      let placed = false; const why = new Set();
+      for (const hall of halls) {                                                                             //   FOR EACH hall
+        let hall_ok = true;
+        if (seats_used[hall.hall_id] === hall.capacity) { hall_ok = false; why.add('no free seat left in the booked halls (FR-07)'); }
+        if (s.accommodation_flag && !hall.accessible) { hall_ok = false; why.add('needs an accessible hall (FR-09)'); }
+        if (keepApart.has(s.section_id) && inHall[hall.hall_id].has(s.section_id) && !approved.has(s.section_id)) { hall_ok = false; why.add(`section ${s.section_no} already sits in the hall without an approved exception (FR-06)`); }
+        if (hall_ok && !placed) {
+          seats_used[hall.hall_id] += 1;
+          rows.push({ booking_id: id, student_id: s.student_id, hall_id: hall.hall_id, seat_no: seats_used[hall.hall_id] });   // FR-05
+          inHall[hall.hall_id].add(s.section_id); placed = true;
+        }
+      }
+      if (!placed) { unseated_count++; unseated.push(`${s.name} (${s.student_id}): ${halls.length ? [...why].join('; ') : 'no hall booked'}`); if ([...why].some(w => w.includes('FR-06'))) blockedSections.add(s.section_id); }
+    }
+    await q(sb.from('seat_allocation').delete().eq('booking_id', id));
+    if (rows.length) await q(sb.from('seat_allocation').insert(rows));
+    if (unseated_count === 0) {
+      await q(sb.from('booking').update({ status: 'Allocated' }).eq('booking_id', id));                     // T4
+      lastProblems[id] = [`Every student has a seat: ${halls.map(h => `${h.hall_name} ${seats_used[h.hall_id]}/${h.capacity}`).join(', ')}.`];
+      toast('Seats allocated', `Booking #${id}: every student has a seat (T4).`);
+    } else {
+      await q(sb.from('booking').update({ status: 'Blocked' }).eq('booking_id', id));                       // T5
+      if (blockedSections.size) await q(sb.from('section_exception').upsert([...blockedSections].map(section_id => ({ booking_id: id, section_id })), { onConflict: 'booking_id,section_id', ignoreDuplicates: true }));
+      lastProblems[id] = [`unseated_count = ${unseated_count}`, ...unseated];
+      toast('Allocation blocked', `${unseated_count} student(s) without a seat (T5).`, false);
+    }
+    scrAllBookings();
+  } catch (e) { fail(e); }
+}
+
+/* Automatic seat check at publishing -> T6 / T7 (FR-03, FR-04, FR-06, FR-07, FR-08, FR-09, FR-14) */
+async function seatCheck(b) {
+  const problems = [];
+  const allocs = await q(sb.from('seat_allocation').select('student_id, hall_id, seat_no, student(name, accommodation_flag)').eq('booking_id', b.booking_id));
+  const reg = await registered(b.course_code, b.sections), approved = await approvedSections(b.booking_id), keepApart = await keepApartSections(b.course_code);
+  const hallById = Object.fromEntries(b.hall_booking.map(x => [x.hall_id, x.hall])), secOf = Object.fromEntries(reg.map(e => [e.student_id, e]));
+  const seated = new Set(allocs.map(a => a.student_id)), unseated = reg.filter(e => !seated.has(e.student_id));
+  unseated.forEach(e => problems.push(`Unseated: ${e.student.name} (FR-08)`));
+  Object.entries(hallById).forEach(([hid, h]) => { const n = allocs.filter(a => a.hall_id === Number(hid)).length; if (n > h.capacity) problems.push(`Clash: ${h.hall_name} holds ${n} students for ${h.capacity} seats (FR-07)`); });
+  allocs.forEach(a => { if (a.student.accommodation_flag && !hallById[a.hall_id]?.accessible) problems.push(`Clash: ${a.student.name} needs an accessible hall (FR-09)`); });
+  const seen = {};
+  allocs.forEach(a => { const sec = secOf[a.student_id]; if (!sec) return; const k = a.hall_id + ':' + sec.section_id;
+    if (seen[k] && keepApart.has(sec.section_id) && !approved.has(sec.section_id)) problems.push(`Clash: two students of section ${sec.section.section_no} share ${hallById[a.hall_id].hall_name} without an exception (FR-06)`); seen[k] = true; });
+  const others = (await q(sb.from('booking').select('booking_id, course_code, sections, exam_date, start_time, end_time, status, hall_booking(invigilator_id)').eq('exam_date', b.exam_date).neq('booking_id', b.booking_id))).filter(o => ACTIVE(o.status) && overlaps(o, b));
+  // FR-03: compare against the students registered for every overlapping exam, seated yet or not
+  const mineIds = new Set(reg.map(e => e.student_id));
+  for (const o of others) {
+    const clash = (await registered(o.course_code, o.sections)).filter(e => mineIds.has(e.student_id));
+    clash.forEach(e => problems.push(`Clash: ${e.student.name} also sits ${o.course_code} at the same time (FR-03)`));
+  }
+  b.hall_booking.filter(x => x.invigilator_id).forEach(x => { if (others.some(o => o.hall_booking.some(y => y.invigilator_id === x.invigilator_id))) problems.push(`Clash: the invigilator of ${x.hall.hall_name} is on another exam at that time (FR-14)`); });
+  return { unseated_count: unseated.length, clash_count: problems.length - unseated.length, problems };
+}
+async function publish(id) {
+  try {
+    const r = await seatCheck(await getBooking(id));
+    if (!r.unseated_count && !r.clash_count) {
+      await q(sb.from('booking').update({ status: 'Published' }).eq('booking_id', id));                     // T6
+      lastProblems[id] = ['Seat check passed (clash_count = 0). Students and invigilators can see the list.'];
+      toast('Seat list published', `Booking #${id} is visible to students and invigilators (T6).`);
+    } else {
+      await q(sb.from('booking').update({ status: 'Blocked' }).eq('booking_id', id));                       // T7
+      lastProblems[id] = [`clash_count = ${r.clash_count}, unseated_count = ${r.unseated_count}`, ...r.problems];
+      toast('Publishing blocked', 'The automatic seat check found problems (T7).', false);
+    }
+    scrAllBookings();
+  } catch (e) { fail(e); }
+}
+/* T8: add a free hall and/or use approved exceptions, then back to Booked */
+async function autoFix(id) {
+  try {
+    const b = await getBooking(id), reg = await registered(b.course_code, b.sections), approvedCount = (await approvedSections(id)).size;
+    const have = new Set(b.hall_booking.map(x => x.hall_id)), cap = b.hall_booking.reduce((s, x) => s + x.hall.capacity, 0);
+    const needAccess = reg.some(e => e.student.accommodation_flag) && !b.hall_booking.some(x => x.hall.accessible);
+    const free = (await freeHalls(b.exam_date, b.start_time, b.end_time, id)).filter(h => !have.has(h.hall_id));
+    let add = needAccess ? free.find(h => h.accessible) : null;
+    let probs = lastProblems[id] || [];
+    if (!probs.length) probs = (await seatCheck(b)).problems;   // BUG-01 fix: after a reload, work the problems out again from the tables (Lab 06: counts are never stored)
+    const seatProblem = cap < reg.length || !probs.length || probs.some(p => /FR-0[678]/.test(p));
+    // BUG-02 fix: an approved exception alone fixes a section block, so don't take another hall when every request is approved and the seats suffice
+    const undecided = (await q(sb.from('section_exception').select('exception_id').eq('booking_id', id).is('approved_by', null))).length;
+    const exceptionFixes = approvedCount > 0 && undecided === 0 && cap >= reg.length && !needAccess;
+    if (!add && seatProblem && !exceptionFixes) add = [...free].sort((x, y) => y.capacity - x.capacity)[0];
+    const done = [];
+    if (add) { await q(sb.from('hall_booking').insert({ booking_id: id, hall_id: add.hall_id })); done.push(`added free hall ${add.hall_name}`); }
+    if (approvedCount) done.push(`using ${approvedCount} approved section exception(s)`);
+    // A student or invigilator clash (FR-03, FR-14) is sorted by a person; once it is, send the booking back so the check runs again
+    if (!done.length && !seatProblem && probs.some(p => /FR-03|FR-14/.test(p))) done.push('sent back for allocation after the clash with another exam is sorted (the seat check runs again at publishing)');
+    if (!done.length) {
+      const people = probs.some(p => /FR-03|FR-14/.test(p)) && !seatProblem;   // a student or invigilator clash: another hall can't fix it
+      const msg = people ? 'Automatic fix: this is a student or invigilator clash with another exam. Change the invigilator, or the lecturer moves one exam.'
+        : 'Automatic fix: no free hall at this time and no approved exception yet. Waiting for the course coordinator (UC3).';
+      lastProblems[id] = [...probs.filter(p => !p.startsWith('Automatic fix')), msg];
+      toast('Nothing to fix with yet', people ? 'A clash with another exam needs a person to sort it.' : 'No free hall and no approved exception. The coordinator has the request.', false);
+      return scrAllBookings();
+    }
+    await q(sb.from('seat_allocation').delete().eq('booking_id', id));
+    await q(sb.from('booking').update({ status: 'Booked' }).eq('booking_id', id));                         // T8
+    lastProblems[id] = [`Automatic fix (T8): ${done.join(', ')}. Allocate again.`];
+    toast('Fixed automatically', `Booking #${id} is back to Booked (T8). Allocate again.`);
+    scrAllBookings();
+  } catch (e) { fail(e); }
+}
+/* T11 / T12: automatic recheck of reported seats (FR-13, NFR-05) */
+async function recheck(id) {
+  try {
+    const b = await getBooking(id);
+    const reps = await q(sb.from('seat_report').select('*, seat_allocation!inner(allocation_id, booking_id, student_id, hall_id, seat_no, student(accommodation_flag))').eq('seat_allocation.booking_id', id).eq('report_status', 'Open'));
+    let moved = 0, ok = 0;
+    for (const r of reps) {
+      const a = r.seat_allocation, hall = b.hall_booking.find(x => x.hall_id === a.hall_id)?.hall;
+      if (r.problem_type === 'Someone else is in my seat' || !hall || a.seat_no > hall.capacity) {
+        const used = await q(sb.from('seat_allocation').select('hall_id, seat_no').eq('booking_id', id));
+        let target = null;
+        for (const x of [b.hall_booking.find(y => y.hall_id === a.hall_id), ...b.hall_booking.filter(y => y.hall_id !== a.hall_id)].filter(x => x && (!a.student?.accommodation_flag || x.hall.accessible))) {   // FR-09 still applies when moving
+          const taken = new Set(used.filter(u => u.hall_id === x.hall_id).map(u => u.seat_no));
+          for (let n = 1; n <= x.hall.capacity; n++) if (!taken.has(n)) { target = { hall: x.hall, seat: n }; break; }
+          if (target) break;
+        }
+        if (target) {
+          await q(sb.from('seat_allocation').update({ hall_id: target.hall.hall_id, seat_no: target.seat }).eq('allocation_id', a.allocation_id));
+          await q(sb.from('seat_change').insert({ allocation_id: a.allocation_id, old_seat: `${hall?.hall_name || '?'} seat ${a.seat_no}`, new_seat: `${target.hall.hall_name} seat ${target.seat}`, changed_by: 'SeatWise (automatic recheck)' }));
+          await q(sb.from('seat_report').update({ report_status: 'Resolved', seat_changed: true }).eq('report_id', r.report_id)); moved++;   // T11
+          continue;
+        }
+      }
+      await q(sb.from('seat_report').update({ report_status: 'Resolved', seat_changed: false }).eq('report_id', r.report_id)); ok++;        // T12
+    }
+    await q(sb.from('booking').update({ status: 'Published' }).eq('booking_id', id));
+    lastProblems[id] = [`Recheck: ${moved} student(s) moved to a new seat (T11), ${ok} seat(s) confirmed (T12). Change log updated (NFR-05).`];
+    toast('Recheck done', `Booking #${id} is published again.`);
+    scrAllBookings();
+  } catch (e) { fail(e); }
+}
+/* NFR-03: printable seat list */
+async function printList(id) {
+  try {
+    const b = await getBooking(id), allocs = await q(sb.from('seat_allocation').select('seat_no, hall_id, student_id, student(name)').eq('booking_id', id));
+    document.getElementById('print').innerHTML = `<h2>SeatWise seat list · ${esc(b.course_code)} ${esc(courseName(b.course_code))}</h2><p>${slot(b)} · Booking #${b.booking_id} · ${esc(b.status)}</p>` +
+      b.hall_booking.map(hb => { const rows = allocs.filter(a => a.hall_id === hb.hall_id).sort((x, y) => x.seat_no - y.seat_no);
+        return `<h3>${esc(hb.hall.hall_name)} · ${rows.length}/${hb.hall.capacity}</h3><table style="width:100%;border-collapse:collapse"><tr><th>Seat</th><th>Student ID</th><th>Name</th><th>Signature</th></tr>${rows.map(a => `<tr><td>${a.seat_no}</td><td>${esc(a.student_id)}</td><td>${esc(a.student.name)}</td><td></td></tr>`).join('')}</table>`; }).join('') +
+      `<p style="font-size:9pt">Printed ${new Date().toLocaleString('en-GB')} · NFR-03 backup copy</p>`;
+    window.print();
+  } catch (e) { fail(e); }
+}
+// Halls (D1)
+async function scrHalls() {
+  const halls = await q(sb.from('hall').select('*').order('hall_name'));
+  view(`
+    ${header('Exams unit / Halls', 'Halls', 'The hall list every search and allocation reads (FR-07, FR-09).', 'bld')}
+    ${halls.map(h => `<div class="item"><span class="hb">${ic('bld')}</span><span class="grow"><b>${esc(h.hall_name)}</b>
+      <span class="row" style="margin-top:6px"><input class="dark" id="cap${h.hall_id}" type="number" min="1" value="${h.capacity}" style="max-width:100px;padding:7px 9px" aria-label="Capacity of ${esc(h.hall_name)}">
+      <label style="margin:0;display:flex;gap:6px;align-items:center"><input type="checkbox" id="acc${h.hall_id}" ${h.accessible ? 'checked' : ''} style="width:auto"> Accessible</label></span></span>
+      <button class="btn out" data-a="saveHall" data-v="${h.hall_id}">Save</button></div>`).join('')}
+    <div class="panel" style="margin-top:16px"><div class="plabel"><span>Add a hall</span>${ic('plus')}</div>
+      <div class="two"><div><label for="hName">Hall name</label><input id="hName" placeholder="e.g. H201"></div><div><label for="hCap">Capacity</label><input id="hCap" type="number" min="1" placeholder="40"></div></div>
+      <label style="margin-top:10px;display:flex;gap:6px;align-items:center"><input type="checkbox" id="hAcc" style="width:auto"> Accessible room</label>
+      <button class="btn" style="margin-top:12px" data-a="addHall">${ic('plus')} Add hall</button></div>`);
+}
+async function saveHall(id) {
+  const capacity = Number(val('cap' + id)), accessible = document.getElementById('acc' + id).checked;
+  if (!(capacity > 0)) return toast('Check the capacity', 'It must be a positive number.', false);
+  try {
+    // FR-07: don't shrink a hall below the seats already given out in it for an active exam
+    const used = (await q(sb.from('seat_allocation').select('booking_id, booking!inner(status)').eq('hall_id', id))).filter(a => ACTIVE(a.booking.status));
+    const most = Math.max(0, ...Object.values(used.reduce((m, a) => (m[a.booking_id] = (m[a.booking_id] || 0) + 1, m), {})));
+    if (capacity < most) return toast('Seats already given out', `An exam has ${most} students seated in this hall. Capacity can't go below that.`, false);
+    await q(sb.from('hall').update({ capacity, accessible }).eq('hall_id', id)); toast('Hall saved');
+  } catch (e) { fail(e); }
+}
+async function addHall() {
+  const hall_name = val('hName'), capacity = Number(val('hCap'));
+  if (!hall_name || !(capacity > 0)) return toast('Missing details', 'Give the hall a name and a capacity.', false);
+  try { await q(sb.from('hall').insert({ hall_name, capacity, accessible: document.getElementById('hAcc').checked })); toast('Hall added'); scrHalls(); } catch (e) { fail(e); }
+}
+
+/* =====================================================================
+   8. COURSE COORDINATOR: Section exceptions (UC3), Courses
+   ===================================================================== */
+async function scrExceptions() {
+  const [rows, secs] = await Promise.all([
+    q(sb.from('section_exception').select('*, booking(course_code, exam_date, start_time, end_time, status), section(course_code, section_no)').order('exception_id', { ascending: false })),
+    q(sb.from('section').select('section_id, course_code, section_no, keep_apart').order('course_code').order('section_no'))
+  ]);
+  // A refused request keeps its row (approved_at set, approved_by empty) so the next allocation doesn't ask again
+  const live = rows.filter(r => r.booking && ACTIVE(r.booking.status));
+  const pending = live.filter(r => !r.approved_by && !r.approved_at), done = live.filter(r => r.approved_by), refused = live.filter(r => !r.approved_by && r.approved_at);
+  view(`
+    ${header('Course coordinator', 'Section exceptions', 'Choose which sections may share a hall, and answer requests (FR-06).', 'shield')}
+    <div class="h2"><div><b>Seating rule per section</b><small>Default: students of the same section may sit together</small></div></div>
+    ${secs.length ? secs.map(s => `<div class="item"><span class="code">${esc(s.course_code)}</span><span class="grow"><b>Section ${s.section_no}</b>
+        <small>${s.keep_apart ? 'Kept apart: one student of this section per hall, unless you approve an exception' : 'Together (default): may share a hall'}</small></span>
+        <button class="btn ${s.keep_apart ? '' : 'out'} sm" data-a="toggleApart" data-v="${s.section_id}" data-k="${s.keep_apart ? 0 : 1}">${s.keep_apart ? 'Allow together' : 'Keep apart'}</button></div>`).join('')
+      : `<div class="empty">${ic('book')}<b>No sections yet</b>Sections come from the student list.</div>`}
+    <div class="h2"><div><b>Waiting for you</b><small>Requests from blocked allocations</small></div>${pending.length ? `<span class="count">${pending.length}</span>` : ''}</div>
+    ${pending.length ? pending.map(r => `<div class="bcard"><div class="row" style="gap:10px"><span class="code">${esc(r.section.course_code)}</span>
+        <div class="grow"><b>Section ${r.section.section_no}</b><div class="sub">Booking #${r.booking_id} · ${slot(r.booking)}</div></div></div>
+        <p class="sub" style="margin:10px 0">May students of this section share a hall in this exam?</p>
+        <div class="row"><button class="btn sm" data-a="decide" data-v="${r.exception_id}" data-yes="1">${ic('check')} Approve</button><button class="btn out" data-a="decide" data-v="${r.exception_id}" data-yes="0">Refuse</button></div></div>`).join('')
+      : `<div class="empty">${ic('shield')}<b>No requests waiting</b>SeatWise only asks about sections you keep apart, when that blocks an allocation.</div>`}
+    ${done.length ? `<div class="h2"><div><b>Approved</b><small>Used on the next allocation</small></div></div>${done.map(r => `<div class="item"><span class="code">${esc(r.section.course_code)}</span><span class="grow"><b>Section ${r.section.section_no}</b><small>${slot(r.booking)}</small></span><span class="pill p-free">APPROVED</span></div>`).join('')}` : ''}
+    ${refused.length ? `<div class="h2"><div><b>Refused</b><small>SeatWise keeps these sections apart; the automatic fix adds halls instead</small></div></div>${refused.map(r => `<div class="item"><span class="code">${esc(r.section.course_code)}</span><span class="grow"><b>Section ${r.section.section_no}</b><small>${slot(r.booking)}</small></span><button class="btn out sm" data-a="decide" data-v="${r.exception_id}" data-yes="1">Approve after all</button></div>`).join('')}` : ''}`);
+}
+async function toggleApart(id, keep) {
+  try {
+    await q(sb.from('section').update({ keep_apart: keep }).eq('section_id', id));
+    toast(keep ? 'Section kept apart' : 'Section allowed together', keep ? 'SeatWise splits this section across halls from the next allocation.' : 'Its students may share a hall from the next allocation.');
+    scrExceptions();
+  } catch (e) { fail(e); }
+}
+async function decide(id, yes) {
+  try {
+    if (yes) await q(sb.from('section_exception').update({ approved_by: me.id, approved_at: new Date().toISOString() }).eq('exception_id', id));
+    else await q(sb.from('section_exception').update({ approved_by: null, approved_at: new Date().toISOString() }).eq('exception_id', id));
+    toast(yes ? 'Exception approved' : 'Request refused', yes ? 'SeatWise uses it on the next allocation (T8).' : ''); scrExceptions();
+  } catch (e) { fail(e); }
+}
+async function scrCourses() {
+  courses = await q(sb.from('course').select('*').order('course_name'));
+  view(`
+    ${header('Course coordinator', 'Courses', 'The university course list that lecturers and students pick from.', 'book')}
+    ${courses.map(c => `<div class="item"><span class="code">${esc(c.course_code)}</span><span class="grow"><input class="dark" id="cn_${esc(c.course_code)}" value="${esc(c.course_name)}" aria-label="Name of ${esc(c.course_code)}" style="padding:7px 9px"></span>
+      <button class="btn out" data-a="saveCourse" data-v="${esc(c.course_code)}">Save</button></div>`).join('')}
+    <div class="panel" style="margin-top:16px"><div class="plabel"><span>Add a course</span>${ic('plus')}</div>
+      <div class="two"><div><label for="cCode">Code</label><input id="cCode" placeholder="e.g. WEB-1"></div><div><label for="cName">Name</label><input id="cName" placeholder="e.g. Web Development"></div></div>
+      <button class="btn" style="margin-top:12px" data-a="addCourse">${ic('plus')} Add course</button></div>`);
+}
+async function addCourse() {
+  const course_code = val('cCode').toUpperCase(), course_name = val('cName');
+  if (!course_code || !course_name) return toast('Missing details', 'Give the course a code and a name.', false);
+  try { await q(sb.from('course').insert({ course_code, course_name })); toast('Course added'); scrCourses(); } catch (e) { fail(e); }
+}
+async function saveCourse(code) {
+  const course_name = val('cn_' + code); if (!course_name) return;
+  try { await q(sb.from('course').update({ course_name }).eq('course_code', code)); toast('Course saved'); } catch (e) { fail(e); }
+}
+
+/* =====================================================================
+   9. STUDENT (DFD 3.0 and 4.0): My seat, My courses, Seat problems
+   ===================================================================== */
+async function scrSeat() {
+  const [allocs, enr] = await Promise.all([
+    q(sb.from('seat_allocation').select('allocation_id, seat_no, booking(booking_id, course_code, exam_date, start_time, end_time, status), hall(hall_name), seat_change(old_seat, new_seat, changed_at)').eq('student_id', me.student_id)),
+    q(sb.from('enrolment').select('section(course_code, section_no)').eq('student_id', me.student_id))
+  ]);
+  const shown = allocs.filter(a => ['Published', 'Under Review', 'Closed'].includes(a.booking.status)).sort((x, y) => examStart(x.booking) - examStart(y.booking));   // FR-10
+  const shownCodes = new Set(shown.map(a => a.booking.course_code)), waiting = enr.filter(e => !shownCodes.has(e.section.course_code));
+  view(`
+    ${header('Student / Seats', 'My seat', 'Your exam time, hall and seat in one place, once the exams unit publishes the list.', 'seat')}
+    ${shown.map(a => { const ch = (a.seat_change || []).sort((x, y) => new Date(y.changed_at) - new Date(x.changed_at))[0];
+      return `<div class="bcard"><div class="row" style="justify-content:space-between;align-items:flex-start"><div class="row" style="gap:10px"><span class="code">${esc(a.booking.course_code)}</span><b>${esc(courseName(a.booking.course_code))}</b></div>${pill(a.booking.status)}</div>
+        <div class="big">${esc(a.hall.hall_name)} · Seat ${a.seat_no}</div>
+        <div class="kv"><div><span>Exam date</span><b>${fmtDate(a.booking.exam_date)}</b></div><div><span>Time</span><b>${fmtTime(a.booking.start_time)}–${fmtTime(a.booking.end_time)}</b></div></div>
+        ${ch ? `<div class="note good" style="margin:12px 0 0">${ic('check')}<div>Your seat changed from ${esc(ch.old_seat)} to <b>${esc(ch.new_seat)}</b> after your report.</div></div>` : ''}</div>`; }).join('')}
+    ${waiting.length ? `<div class="h2"><div><b>Not published yet</b><small>Seats appear here when published</small></div></div>${waiting.map(e => `<div class="item"><span class="code">${esc(e.section.course_code)}</span><span class="grow"><b>${esc(courseName(e.section.course_code))}</b><small>Section ${e.section.section_no}</small></span><span class="sub">Not published</span></div>`).join('')}` : ''}
+    ${!shown.length && !waiting.length ? `<div class="empty">${ic('book')}<b>No courses yet</b>Add your courses and sections in My courses.</div>` : ''}`);
+}
+// My courses (Adalo screen): the student keeps their own enrolments (course + section)
+async function scrMyCourses() {
+  const enr = await q(sb.from('enrolment').select('section_id, section(course_code, section_no)').eq('student_id', me.student_id));
+  view(`
+    ${header('Student / Courses', 'My courses', 'The courses you sit, each with its own section number.', 'book')}
+    <div class="panel"><div class="plabel"><span>Add course</span>${ic('plus')}</div>
+      <label for="eCourse">Course</label><select id="eCourse">${courses.map(c => `<option value="${esc(c.course_code)}">${esc(c.course_name)} (${esc(c.course_code)})</option>`).join('')}</select>
+      <label for="eSec" style="margin-top:10px">Section number</label><input id="eSec" type="number" min="1" placeholder="e.g. 1">
+      <button class="btn" style="margin-top:12px" data-a="addEnrolment">${ic('plus')} Add</button></div>
+    <div class="h2"><div><b>Enrolled</b><small>${enr.length} course${enr.length === 1 ? '' : 's'}</small></div></div>
+    ${enr.length ? enr.map(e => `<div class="item"><span class="code">${esc(e.section.course_code)}</span><span class="grow"><b>${esc(courseName(e.section.course_code))}</b><small>Section ${e.section.section_no}</small></span>
+      <button class="btn out" data-a="delEnrolment" data-s="${e.section_id}" data-c="${esc(e.section.course_code)}" aria-label="Remove ${esc(e.section.course_code)}">${ic('trash')}</button></div>`).join('')
+      : `<div class="empty">${ic('book')}<b>No courses yet</b>Add the courses you're sitting this semester.</div>`}`);
+}
+// A course whose exam already has seats can't change its student list, or the list goes out of date (FR-08)
+const seatsFixed = async code => (await q(sb.from('booking').select('status').eq('course_code', code))).some(b => ['Allocated', 'Published', 'Under Review'].includes(b.status));
+async function addEnrolment() {
+  const code = val('eCourse'), no = Number(val('eSec'));
+  if (!code || !(no > 0)) return toast('Missing details', 'Pick a course and a section number.', false);
+  try {
+    if (await seatsFixed(code)) return toast('Seats already allocated', 'This exam already has a seat list, so its students can\'t change until the exam is over.', false);
+    const mine = await q(sb.from('enrolment').select('section!inner(course_code)').eq('student_id', me.student_id).eq('section.course_code', code));
+    if (mine.length) return toast('Already added', 'You can only add each course once.', false);
+    let sec = await q(sb.from('section').select('section_id').eq('course_code', code).eq('section_no', no).maybeSingle());
+    if (!sec) sec = await q(sb.from('section').insert({ course_code: code, section_no: no }).select('section_id').single());
+    await q(sb.from('enrolment').insert({ student_id: me.student_id, section_id: sec.section_id }));
+    toast('Course added', `${courseName(code)}, section ${no}.`); scrMyCourses();
+  } catch (e) { fail(e); }
+}
+async function delEnrolment(sectionId, code) {
+  try {
+    if (await seatsFixed(code)) return toast('Seats already allocated', 'This exam already has a seat list, so the course stays until the exam.', false);
+    await q(sb.from('enrolment').delete().eq('student_id', me.student_id).eq('section_id', Number(sectionId))); toast('Course removed', courseName(code)); scrMyCourses(); } catch (e) { fail(e); }
+}
+// Report a seat problem (UC8, T10) + My reports
+async function scrReports() {
+  const [allocs, reps] = await Promise.all([
+    q(sb.from('seat_allocation').select('allocation_id, seat_no, hall(hall_name), booking(booking_id, course_code, status, exam_date, start_time)').eq('student_id', me.student_id)),
+    q(sb.from('seat_report').select('*, seat_allocation!inner(student_id, seat_no, hall(hall_name), booking(course_code))').eq('seat_allocation.student_id', me.student_id).order('reported_at', { ascending: false }))
+  ]);
+  const mine = allocs.filter(a => ['Published', 'Under Review'].includes(a.booking.status));
+  view(`
+    ${header('Student / Reports', 'Seat problems', 'Report a problem with one of your published seats. SeatWise rechecks it.', 'flag')}
+    <div class="panel dark"><div class="plabel"><span>Report a seat problem</span>${tag('UC8')}</div>
+      ${mine.length ? `
+        <label for="rSeat">Your seat</label><select id="rSeat">${mine.map(a => `<option value="${a.allocation_id}" data-b="${a.booking.booking_id}" data-s="${a.booking.status}">${esc(a.booking.course_code)} · ${esc(a.hall.hall_name)} seat ${a.seat_no}</option>`).join('')}</select>
+        <label for="rType" style="margin-top:10px">Problem</label><select id="rType"><option>Someone else is in my seat</option><option>My name is missing from the hall list</option><option>Other</option></select>
+        <label for="rDesc" style="margin-top:10px">What happened?</label><textarea id="rDesc" placeholder="Describe the problem"></textarea>
+        <button class="btn" style="margin-top:12px" data-a="sendReport">Send report ${ic('arrow')}</button>`
+        : `<div class="note">${ic('seat')}<div>You can report a problem once one of your seats is published.</div></div>`}
+    </div>
+    <div class="h2"><div><b>My reports</b><small>What SeatWise did</small></div></div>
+    ${reps.length ? reps.map(r => `<div class="item"><span class="code">${esc(r.seat_allocation.booking.course_code)}</span><span class="grow"><b>${esc(r.problem_type)}</b><small>${esc(r.description)}</small></span>
+      ${r.report_status === 'Open' ? '<span class="pill p-Under-Review">CHECKING</span>' : r.seat_changed ? '<span class="pill p-free">MOVED</span>' : '<span class="pill p-Allocated">SEAT OK</span>'}</div>`).join('')
+      : `<div class="empty">${ic('flag')}<b>No reports</b>Problems you report show here with their result.</div>`}`);
+}
+async function sendReport() {
+  const sel = document.getElementById('rSeat'), opt = sel.selectedOptions[0], description = val('rDesc');
+  if (!description) return toast('Describe the problem', 'Tell the exams unit what happened.', false);
+  try {
+    await q(sb.from('seat_report').insert({ allocation_id: Number(sel.value), problem_type: val('rType'), description }));
+    if (opt.dataset.s === 'Published') await q(sb.from('booking').update({ status: 'Under Review' }).eq('booking_id', Number(opt.dataset.b)));   // T10
+    toast('Report sent', 'SeatWise will recheck your seat (T10).'); scrReports();
+  } catch (e) { fail(e); }
+}
+
+/* =====================================================================
+   10. INVIGILATOR: Hall seat list (UC9), Availability (UC10)
+   ===================================================================== */
+async function scrDuties() {
+  const duties = (await q(sb.from('hall_booking').select('booking_id, hall_id, hall(hall_name, capacity), booking(course_code, exam_date, start_time, end_time, status)').eq('invigilator_id', me.invigilator_id)))
+    .filter(d => d.booking.status !== 'Cancelled').sort((x, y) => examStart(x.booking) - examStart(y.booking));
+  const blocks = [];
+  for (const d of duties) {
+    const pub = ['Published', 'Under Review', 'Closed'].includes(d.booking.status);
+    const seats = pub ? await q(sb.from('seat_allocation').select('seat_no, student_id, student(name)').eq('booking_id', d.booking_id).eq('hall_id', d.hall_id).order('seat_no')) : [];
+    blocks.push(`<div class="bcard"><div class="row" style="justify-content:space-between;align-items:flex-start"><div class="row" style="gap:10px"><span class="hb">${ic('bld')}</span><div><b>${esc(d.hall.hall_name)} · ${esc(d.booking.course_code)}</b><div class="sub">${slot(d.booking)}</div></div></div>${pill(d.booking.status)}</div>
+      ${pub ? `<table style="margin-top:12px"><tr><th>Seat</th><th>Student ID</th><th>Name</th></tr>${seats.map(s => `<tr><td>${s.seat_no}</td><td>${esc(s.student_id)}</td><td>${esc(s.student.name)}</td></tr>`).join('') || '<tr><td colspan="3" class="sub">No students in this hall</td></tr>'}</table>`
+        : `<p class="sub" style="margin-top:10px">The seat list shows here once it's published.</p>`}</div>`);
+  }
+  view(`${header('Invigilator', 'Hall seat list', 'Your halls and who sits where, for checking students at the door.', 'bld')}
+    ${blocks.join('') || `<div class="empty">${ic('bld')}<b>No duties yet</b>Add your availability so the exams unit can assign you.</div>`}`);
+}
+async function scrAvailability() {
+  const [rows, mine] = await Promise.all([
+    q(sb.from('availability').select('*').eq('invigilator_id', me.invigilator_id).order('avail_date').order('start_time')),
+    q(sb.from('invigilator').select('preference').eq('invigilator_id', me.invigilator_id).single())]);
+  view(`
+    ${header('Invigilator', 'Availability', 'The exams unit only assigns you inside these times (FR-14).', 'cal')}
+    <div class="panel"><div class="plabel"><span>My preference</span>${tag('FR-16')}</div>
+      <label for="avP">Halls or courses I prefer, separated by commas</label><input id="avP" value="${esc(mine.preference || '')}" placeholder="e.g. H101, SDLC-U7">
+      <div class="sub" style="margin-top:6px">When more than one invigilator is free, the exams unit picks the one who prefers the hall or course first.</div>
+      <button class="btn out" style="margin-top:12px" data-a="savePref">Save preference</button></div>
+    <div class="panel"><div class="plabel"><span>Enter availability</span>${tag('UC10')}</div>
+      <label for="avD">Date</label><input id="avD" type="date" value="${localDate(new Date(Date.now() + 7 * 864e5))}">
+      <div class="two" style="margin-top:10px"><div><label for="avS">From</label><input id="avS" type="time" value="08:00"></div><div><label for="avE">To</label><input id="avE" type="time" value="14:00"></div></div>
+      <button class="btn" style="margin-top:12px" data-a="addAvail">${ic('plus')} Add availability</button></div>
+    ${rows.length ? rows.map(r => `<div class="item"><span class="hb">${ic('cal')}</span><span class="grow"><b>${fmtDate(r.avail_date)}</b><small>${fmtTime(r.start_time)}–${fmtTime(r.end_time)}</small></span>
+      <button class="btn out" data-a="delAvail" data-v="${r.availability_id}" aria-label="Remove">${ic('trash')}</button></div>`).join('') : `<div class="empty">${ic('cal')}<b>No availability yet</b>Add the times you can invigilate.</div>`}`);
+}
+async function addAvail() {
+  const avail_date = val('avD'), start_time = val('avS'), end_time = val('avE');
+  if (!avail_date || !start_time || !end_time || end_time <= start_time) return toast('Check the times', 'Pick a date and a time range that ends after it starts.', false);
+  if (avail_date < localDate()) return toast('That date has passed', 'Pick today or a later date.', false);
+  try { await q(sb.from('availability').insert({ invigilator_id: me.invigilator_id, avail_date, start_time, end_time })); toast('Availability added'); scrAvailability(); } catch (e) { fail(e); }
+}
+async function savePref() {
+  const text = val('avP').trim();
+  const [halls, courses] = await Promise.all([q(sb.from('hall').select('hall_name')), q(sb.from('course').select('course_code'))]);
+  const known = new Set([...halls.map(h => h.hall_name.toLowerCase()), ...courses.map(c => c.course_code.toLowerCase())]);
+  const unknown = text.split(/[,;]/).map(x => x.trim()).filter(x => x && !known.has(x.toLowerCase()));
+  if (unknown.length) return toast('Not a hall or course', `${unknown.join(', ')} isn't a SeatWise hall name or course code. Check the spelling.`, false);
+  try { await q(sb.from('invigilator').update({ preference: text || null }).eq('invigilator_id', me.invigilator_id)); toast('Preference saved', text ? `You prefer ${text}.` : 'No preference: you can be assigned anywhere.'); } catch (e) { fail(e); }
+}
+async function delAvail(id) { try { await q(sb.from('availability').delete().eq('availability_id', id)); scrAvailability(); } catch (e) { fail(e); } }
+
+/* =====================================================================
+   11. Profile (every role)
+   ===================================================================== */
+function scrProfile() {
+  const initials = me.full_name.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+  view(`
+    ${header(esc(me.role), 'Profile', 'Your SeatWise account.', 'user')}
+    <div class="panel" style="text-align:center"><div class="avatar" style="margin:0 auto 12px">${esc(initials)}</div>
+      <div style="font-size:20px;font-weight:700">${esc(me.full_name)}</div><div class="sub">${esc(session.user.email)}</div>
+      <div class="kv" style="text-align:left"><div><span>Role</span><b>${esc(me.role)}</b></div>${me.student_id ? `<div><span>University ID</span><b>${esc(me.student_id)}</b></div>` : '<div></div>'}</div>
+    </div>
+    <button class="btn out" style="width:100%;min-height:46px" data-a="signout">${ic('out')} Log out</button>
+    <p class="sub" style="text-align:center;margin-top:18px">SeatWise development sample · Qa'at Tech · SRS V1.3</p>`);
+}
+
+boot();
+}
+</script>
+</body>
+</html>
